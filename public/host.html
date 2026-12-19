@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cookie Party · Host</title>
+<meta name="color-scheme" content="light only">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍪</text></svg>">
+<style>
+:root{--bg:#fff8ef;--surface:#fff;--ink:#2b1d14;--muted:#7a6a5e;--line:#efe2d3;--red:#c62828;--green:#1b6b3a;--gold:#c9902c;--cookie:#b9783f;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.45}
+h1,h2,h3{margin:0;line-height:1.2}
+p{margin:0}
+.muted{color:var(--muted)}
+header{position:relative;background:var(--surface);padding:18px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:repeating-linear-gradient(-45deg,var(--red) 0 10px,#fff 10px 20px,var(--green) 20px 30px,#fff 30px 40px)}
+header h1{font-size:1.25rem}
+header nav{display:flex;gap:6px;flex-wrap:wrap}
+main{max-width:760px;margin:0 auto;padding:30px 16px 48px;display:grid;gap:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:14px}
+.card.red{border-top:5px solid var(--red)}.card.green{border-top:5px solid var(--green)}.card.gold{border-top:5px solid var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.error{color:var(--red);font-weight:600}
+input{font:inherit;font-size:16px;border:1.5px solid #e3d3c1;border-radius:10px;padding:10px 12px;min-height:44px;flex:1;min-width:140px;background:#fff;color:var(--ink)}
+input:focus{outline:none;border-color:var(--cookie)}
+button,.btn{font:inherit;font-weight:700;border-radius:10px;padding:10px 16px;min-height:44px;border:1.5px solid transparent;cursor:pointer;background:var(--ink);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.red{background:var(--red)}button.green{background:var(--green)}button.gold{background:var(--gold)}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line);font-weight:600}
+button.x{background:none;border:none;color:var(--muted);font-weight:500;padding:6px 10px;min-height:36px}
+button:disabled{opacity:.5;cursor:default}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:700;padding:6px 12px;border-radius:999px;background:#f3ebe2}
+.status .dot{width:10px;height:10px;border-radius:50%;background:#bbb}
+.status.open .dot{background:var(--green);box-shadow:0 0 0 4px #d6eedd}
+.status.revealed .dot{background:var(--gold)}
+ul{list-style:none;margin:0;padding:0}
+.cookies li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.cookies li:first-child{border-top:none}
+.num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:radial-gradient(circle at 30% 30%,#d79a5e,var(--cookie))}
+.grow{flex:1;min-width:0}
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.bar-row{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;font-size:.95rem}
+.bar-row .num{width:26px;height:26px;font-size:.8rem}
+.bar{position:relative;height:28px;border-radius:8px;background:#f6eee5;overflow:hidden}
+.bar span{position:absolute;inset:0 auto 0 0;background:#e9d3bb;border-radius:8px;transition:width .4s}
+.bar.win span{background:#f2cd84}
+.bar b{position:relative;padding:0 10px;line-height:28px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.count{font-variant-numeric:tabular-nums;font-weight:700;min-width:2ch;text-align:right}
+.voters{display:flex;flex-wrap:wrap;gap:6px}
+.voters span{background:#f3ebe2;border-radius:999px;padding:4px 10px;font-size:.9rem}
+.login{max-width:380px;margin:40px auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍪 Cookie Party · Host</h1>
+  <nav id="nav" hidden>
+    <a class="btn ghost" href="/poster" target="_blank">QR poster</a>
+    <a class="btn ghost" href="/" target="_blank">Voting page</a>
+    <button class="ghost" id="logout">Log out</button>
+  </nav>
+</header>
+<main id="app"><p class="muted">Loading…</p></main>
+
+<script>
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let s = null, built = false;
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const out = await r.json().catch(() => ({}));
+  if (r.status === 401 && out.error === "login") { showLogin(); throw new Error("login"); }
+  if (!r.ok) throw new Error(out.error || "Something went wrong.");
+  return out;
+}
+
+function showLogin() {
+  built = false;
+  document.getElementById("nav").hidden = true;
+  app.innerHTML = `
+    <form class="card red login" id="login">
+      <h2>Host login</h2>
+      <input type="password" name="key" placeholder="Host password" autocomplete="current-password" required>
+      <p class="error" id="lerr"></p>
+      <button class="red">Log in</button>
+    </form>`;
+  document.getElementById("login").onsubmit = async e => {
+    e.preventDefault();
+    try { await api("/api/host/login", { key: e.target.key.value }); refresh(); }
+    catch (err) { document.getElementById("lerr").textContent = err.message; }
+  };
+}
+
+async function refresh() {
+  try { s = await api("/api/host/state"); } catch { return; }
+  if (!built) build();
+  paint();
+}
+
+function build() {
+  built = true;
+  document.getElementById("nav").hidden = false;
+  app.innerHTML = `
+    <section class="card gold">
+      <div class="row" style="justify-content:space-between">
+        <span class="status" id="status"><span class="dot"></span><span></span></span>
+        <span class="muted" id="count"></span>
+      </div>
+      <div class="row" id="controls"></div>
+    </section>
+
+    <section class="card red">
+      <h2>Cookies</h2>
+      <form class="row" id="add">
+        <input name="cname" placeholder="Cookie name (e.g. Snickerdoodles)" maxlength="60" required>
+        <input name="baker" placeholder="Baker (optional)" maxlength="40">
+        <button class="red">Add</button>
+      </form>
+      <p class="error" id="aerr"></p>
+      <ul class="cookies" id="cookies"></ul>
+    </section>
+
+    <section class="card green">
+      <div class="row" style="justify-content:space-between"><h2>Live results</h2><span class="muted" style="font-size:.9rem">Only you can see these until you reveal</span></div>
+      <div class="results" id="results"></div>
+    </section>
+
+    <section class="card">
+      <h2>Who's voted</h2>
+      <div class="voters" id="voters"></div>
+      <div><button class="x" id="reset">Clear all votes…</button></div>
+    </section>`;
+
+  document.getElementById("add").onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, err = document.getElementById("aerr");
+    try {
+      await api("/api/host/cookies", { name: f.cname.value, baker: f.baker.value });
+      f.reset(); f.cname.focus(); err.textContent = ""; refresh();
+    } catch (x) { err.textContent = x.message; }
+  };
+  document.getElementById("reset").onclick = async () => {
+    if (!confirm("Delete every vote? This can't be undone.")) return;
+    await api("/api/host/reset-votes", {}); refresh();
+  };
+}
+
+function paint() {
+  const st = document.getElementById("status");
+  st.className = "status" + (s.revealed ? " revealed" : s.open ? " open" : "");
+  st.lastElementChild.textContent = s.revealed ? "Winners revealed" : s.open ? "Voting is open" : "Voting is closed";
+  document.getElementById("count").textContent = `${s.ballots.length} ${s.ballots.length === 1 ? "ballot" : "ballots"} · ${s.cookies.length} ${s.cookies.length === 1 ? "cookie" : "cookies"}`;
+
+  const ctl = document.getElementById("controls");
+  const set = body => () => api("/api/host/settings", body).then(refresh).catch(e => alert(e.message));
+  ctl.innerHTML = "";
+  const btn = (label, cls, fn, disabled) => { const b = document.createElement("button"); b.textContent = label; b.className = cls; b.onclick = fn; b.disabled = !!disabled; ctl.appendChild(b); };
+  if (s.revealed) btn("Hide winners", "ghost", set({ revealed: false }));
+  else if (s.open) btn("Close voting", "ghost", set({ open: false }));
+  else btn("Open voting", "green", set({ open: true }), !s.cookies.length);
+  if (!s.revealed) btn("🏆 Reveal winners on everyone's phone", "gold", () => {
+    if (confirm("Close voting and show the winners on every phone?")) set({ revealed: true })();
+  }, !s.ballots.length);
+  if (!s.cookies.length) ctl.insertAdjacentHTML("beforeend", '<span class="muted">Add cookies below, then open voting.</span>');
+
+  const ul = document.getElementById("cookies");
+  ul.innerHTML = s.cookies.length ? s.cookies.map(c => `
+    <li><span class="num">${c.num}</span>
+      <div class="grow"><b>${esc(c.name)}</b>${c.baker ? ` <span class="muted">· ${esc(c.baker)}</span>` : ""}</div>
+      <button class="x" data-id="${c.id}" data-name="${esc(c.name)}">Remove</button></li>`).join("")
+    : '<li class="muted">No cookies yet.</li>';
+  ul.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => {
+    if (!confirm(`Remove "${b.dataset.name}"? Anyone who voted for it will need to vote again.`)) return;
+    await api("/api/host/remove", { id: b.dataset.id }); refresh();
+  });
+
+  document.getElementById("results").innerHTML = s.categories.map(cat => {
+    const r = s.results[cat.id], max = Math.max(1, ...r.ranked.map(c => c.votes));
+    const winIds = new Set(r.winners.map(w => w.id));
+    return `<div style="display:grid;gap:8px">
+      <h3>${cat.emoji} ${esc(cat.label)}</h3>
+      ${r.ranked.length ? r.ranked.map(c => `
+        <div class="bar-row"><span class="num">${c.num}</span>
+          <div class="bar${winIds.has(c.id) ? " win" : ""}"><span style="width:${c.votes / max * 100}%"></span><b>${winIds.has(c.id) ? "🏆 " : ""}${esc(c.name)}</b></div>
+          <span class="count">${c.votes}</span></div>`).join("") : '<p class="muted">No cookies yet.</p>'}
+    </div>`;
+  }).join("");
+
+  document.getElementById("voters").innerHTML = s.ballots.length
+    ? s.ballots.map(b => `<span>${esc(b.name)}</span>`).join("") : '<span class="muted" style="background:none;padding:0">No votes yet.</span>';
+}
+
+document.getElementById("logout").onclick = async () => { await api("/api/host/logout", {}).catch(() => {}); showLogin(); };
+refresh();
+setInterval(() => { if (built) refresh(); }, 5000);
+</script>
+</body>
+</html>

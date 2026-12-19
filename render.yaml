@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: gilmor-cookie-party
+    runtime: node
+    plan: starter
+    rootDir: cookie-party
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/state
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: HOST_KEY
+        sync: false
+    disk:
+      name: cookie-party-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gilmor Cookie Party 🍪</title>
+<meta name="theme-color" content="#fff8ef">
+<meta name="color-scheme" content="light only">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍪</text></svg>">
+<style>
+:root{
+  --bg:#fff8ef; --surface:#ffffff; --ink:#2b1d14; --muted:#7a6a5e; --line:#efe2d3;
+  --red:#c62828; --green:#1b6b3a; --gold:#c9902c; --cookie:#b9783f;
+  --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%}
+h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.01em}
+p{margin:0}
+.muted{color:var(--muted)}
+
+header{position:relative;text-align:center;padding:calc(26px + var(--safe-top)) 16px 22px;background:var(--surface)}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;
+  background:repeating-linear-gradient(-45deg,var(--red) 0 10px,#fff 10px 20px,var(--green) 20px 30px,#fff 30px 40px)}
+header .big{font-size:2.6rem;line-height:1}
+header h1{font-size:1.7rem;margin-top:6px}
+header p{color:var(--muted);margin-top:4px}
+
+main{max-width:560px;margin:0 auto;padding:30px 16px calc(40px + var(--safe-bottom));display:grid;gap:22px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px}
+.card.red{border-top:5px solid var(--red)}
+.card.green{border-top:5px solid var(--green)}
+.card.gold{border-top:5px solid var(--gold)}
+.center{text-align:center}
+.error{color:var(--red);font-weight:600}
+
+label.field{display:grid;gap:6px;font-weight:600;font-size:.95rem}
+input[type=text]{font:inherit;font-size:17px;color:var(--ink);background:#fff;border:1.5px solid #e3d3c1;border-radius:12px;padding:12px 14px;width:100%;min-height:48px}
+input[type=text]:focus{border-color:var(--cookie);outline:none}
+
+fieldset.card{min-width:0}
+.cat-head{display:flex;align-items:center;gap:10px}
+.cat-head .emoji{font-size:1.6rem}
+.cat-head h2{font-size:1.25rem}
+.cat-head .done{margin-left:auto;color:var(--green);font-weight:700;font-size:.9rem;visibility:hidden}
+.cat.picked .cat-head .done{visibility:visible}
+
+.choices{display:grid;gap:8px}
+.choice{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;min-height:56px;background:#fff;transition:border-color .12s,background .12s}
+.choice input{position:absolute;opacity:0;pointer-events:none}
+.choice .num{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;
+  background:radial-gradient(circle at 30% 30%,#d79a5e,var(--cookie));box-shadow:inset 0 0 0 2px rgba(0,0,0,.06)}
+.choice .txt{flex:1;min-width:0}
+.choice .name{font-weight:600;overflow-wrap:anywhere}
+.choice .baker{color:var(--muted);font-size:.88rem}
+.choice .tick{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #dccbb8;display:grid;place-items:center;color:#fff;font-size:.9rem;font-weight:800}
+.choice:has(input:checked){border-color:var(--green);background:#f1f8f3}
+.choice:has(input:checked) .tick{background:var(--green);border-color:var(--green)}
+.choice:has(input:checked) .tick::after{content:"✓"}
+.choice:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+
+button{font:inherit;font-weight:700;border-radius:14px;padding:14px 18px;min-height:52px;border:none;cursor:pointer;touch-action:manipulation;width:100%;
+  background:var(--red);color:#fff;font-size:1.05rem}
+button:disabled{opacity:.6}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:600}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+.summary{list-style:none;margin:0;padding:0;display:grid;gap:10px;text-align:left}
+.summary li{display:flex;gap:10px;align-items:center}
+.summary .emoji{font-size:1.3rem;width:28px;text-align:center}
+.summary .lbl{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+
+.winner{display:grid;gap:4px;text-align:center;padding:22px 16px}
+.winner .emoji{font-size:2.2rem}
+.winner .lbl{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.winner .name{font-size:1.6rem;font-weight:800;overflow-wrap:anywhere}
+.winner .baker{color:var(--muted)}
+
+.waiting .big{font-size:3.5rem;display:inline-block;animation:wobble 2.4s ease-in-out infinite}
+@keyframes wobble{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+.confetti{position:fixed;top:-20px;font-size:22px;pointer-events:none;animation:fall linear forwards;z-index:9}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.waiting .big{animation:none}.confetti{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="big">🍪</div>
+  <h1>Gilmor Cookie Party</h1>
+  <p>Vote for your favorite cookies!</p>
+</header>
+<main id="app"><p class="center muted">Loading…</p></main>
+
+<script>
+const app = document.getElementById("app");
+let state = null, editing = false, shownKey = "";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cookieById = id => state.cookies.find(c => c.id === id);
+const by = c => c.baker ? `by ${esc(c.baker)}` : "";
+
+async function load() {
+  try {
+    const r = await fetch("/api/state");
+    state = await r.json();
+    render();
+  } catch { /* keep what's on screen; try again on the next poll */ }
+}
+
+function render(force) {
+  // Only redraw when something that changes the screen has changed, so polling never wipes picks mid-vote.
+  const key = JSON.stringify([state.cookies, state.open, state.revealed, state.ballot, state.winners, editing]);
+  if (key === shownKey && !force) return;
+  shownKey = key;
+  if (state.revealed) return renderWinners();
+  if (!state.open || !state.cookies.length) return renderWaiting();
+  if (state.ballot && !editing) return renderThanks();
+  renderForm();
+}
+
+function renderWaiting() {
+  const closed = state.ballot ? "<p>Thanks for voting! Winners will be announced soon. 🎉</p>" : "";
+  app.innerHTML = `
+    <div class="card gold center waiting">
+      <div><span class="big">🍪</span></div>
+      <h2>${state.ballot ? "Voting is closed" : "Voting opens soon"}</h2>
+      ${closed || '<p class="muted">Go grab a cookie (or three). This page will update when voting starts.</p>'}
+    </div>`;
+}
+
+function renderForm() {
+  const savedName = state.ballot?.name || localStorage.getItem("cp_name") || "";
+  const prev = state.ballot?.votes || {};
+  app.innerHTML = `
+    <form id="vote" class="stack" style="display:grid;gap:22px" novalidate>
+      <div class="card red">
+        <label class="field">Your name
+          <input type="text" name="voter" autocomplete="given-name" maxlength="40" value="${esc(savedName)}" placeholder="First name is fine">
+        </label>
+        <p class="muted" style="font-size:.92rem">Pick one cookie in each of the ${state.categories.length} categories. The same cookie can win more than one!</p>
+      </div>
+      ${state.categories.map((cat, i) => `
+        <fieldset class="card ${i % 2 ? "green" : "red"} cat${prev[cat.id] ? " picked" : ""}" style="margin:0" data-cat="${cat.id}">
+          <div class="cat-head"><span class="emoji">${cat.emoji}</span><h2>${esc(cat.label)}</h2><span class="done">✓ Picked</span></div>
+          <div class="choices">
+            ${state.cookies.map(c => `
+              <label class="choice">
+                <input type="radio" name="${cat.id}" value="${c.id}" ${prev[cat.id] === c.id ? "checked" : ""}>
+                <span class="num">${c.num}</span>
+                <span class="txt"><div class="name">${esc(c.name)}</div><div class="baker">${by(c)}</div></span>
+                <span class="tick"></span>
+              </label>`).join("")}
+          </div>
+        </fieldset>`).join("")}
+      <p id="err" class="error center" role="alert"></p>
+      <button type="submit">${state.ballot ? "Update my votes" : "Cast my votes 🍪"}</button>
+      ${state.ballot ? '<button type="button" class="ghost" id="cancel">Never mind</button>' : ""}
+    </form>`;
+  const form = document.getElementById("vote");
+  form.addEventListener("change", e => {
+    if (e.target.type === "radio") e.target.closest(".cat").classList.add("picked");
+  });
+  document.getElementById("cancel")?.addEventListener("click", () => { editing = false; render(); });
+  form.addEventListener("submit", submit);
+}
+
+async function submit(e) {
+  e.preventDefault();
+  const form = e.target, err = document.getElementById("err");
+  const name = form.voter.value.trim();
+  const votes = {};
+  for (const cat of state.categories) votes[cat.id] = form[cat.id].value;
+  const missing = state.categories.find(c => !votes[c.id]);
+  if (!name) { err.textContent = "Please add your name."; form.voter.focus(); return; }
+  if (missing) {
+    err.textContent = `Pick a cookie for ${missing.label}.`;
+    form.querySelector(`[data-cat="${missing.id}"]`).scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  const btn = form.querySelector("button[type=submit]");
+  btn.disabled = true; err.textContent = "";
+  try {
+    const r = await fetch("/api/vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, votes }) });
+    const out = await r.json();
+    if (!r.ok) { err.textContent = out.error; btn.disabled = false; return; }
+    localStorage.setItem("cp_name", name);
+    state.ballot = out.ballot; editing = false;
+    render(); window.scrollTo({ top: 0, behavior: "smooth" }); confetti("🍪");
+  } catch { err.textContent = "Couldn't reach the server. Try again."; btn.disabled = false; }
+}
+
+function renderThanks() {
+  const b = state.ballot;
+  app.innerHTML = `
+    <div class="card green center">
+      <div style="font-size:2.6rem">🎉</div>
+      <h2>Thanks, ${esc(b.name)}!</h2>
+      <p class="muted">Your votes are in. You can change them until voting closes.</p>
+      <ul class="summary">
+        ${state.categories.map(cat => { const c = cookieById(b.votes[cat.id]); return `
+          <li><span class="emoji">${cat.emoji}</span>
+            <span><div class="lbl">${esc(cat.label)}</div><div><b>#${c?.num ?? "?"}</b> ${esc(c?.name ?? "")}</div></span></li>`; }).join("")}
+      </ul>
+      <button class="ghost" id="edit">Change my votes</button>
+    </div>`;
+  document.getElementById("edit").onclick = () => { editing = true; render(); };
+}
+
+function renderWinners() {
+  const firstTime = !sessionStorage.getItem("cp_celebrated");
+  app.innerHTML = `
+    <h2 class="center" style="font-size:1.5rem">🏆 And the winners are… 🏆</h2>
+    ${state.categories.map((cat, i) => {
+      const w = state.winners[cat.id] || [];
+      return `<div class="card ${["red", "green", "gold", "red"][i % 4]} winner">
+        <div class="emoji">${cat.emoji}</div>
+        <div class="lbl">${esc(cat.label)}${w.length > 1 ? " · It's a tie!" : ""}</div>
+        ${w.length ? w.map(c => `<div class="name">#${c.num} ${esc(c.name)}</div><div class="baker">${by(c)}</div>`).join("")
+                   : '<div class="baker">No votes</div>'}
+      </div>`;
+    }).join("")}`;
+  if (firstTime) { sessionStorage.setItem("cp_celebrated", "1"); confetti(); }
+}
+
+function confetti(only) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const bits = only ? [only, "✨"] : ["🍪", "🎄", "⭐", "❄️", "🎉", "✨"];
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement("span");
+    s.className = "confetti";
+    s.textContent = bits[i % bits.length];
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.animationDuration = 2.2 + Math.random() * 2 + "s";
+    s.style.animationDelay = Math.random() * .8 + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 5500);
+  }
+}
+
+load();
+setInterval(load, 8000);
+</script>
+</body>
+</html>

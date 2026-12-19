@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gilmor Cookie Party · Scan to vote</title>
+<meta name="color-scheme" content="light only">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍪</text></svg>">
+<style>
+:root{--ink:#2b1d14;--muted:#7a6a5e;--red:#c62828;--green:#1b6b3a;--gold:#c9902c;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:#efe6da}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);display:grid;place-items:center;min-height:100vh;padding:24px}
+.poster{position:relative;width:min(100%,8.5in);aspect-ratio:8.5/11;background:#fff8ef;border-radius:18px;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vmin;padding:7% 8%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.12)}
+.poster::before,.poster::after{content:"";position:absolute;left:0;right:0;height:22px;
+  background:repeating-linear-gradient(-45deg,var(--red) 0 16px,#fff 16px 32px,var(--green) 32px 48px,#fff 48px 64px)}
+.poster::before{top:0}.poster::after{bottom:0}
+.kicker{font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--red);font-size:clamp(14px,2.4vw,22px)}
+h1{margin:0;font-size:clamp(34px,7.4vw,68px);line-height:1;letter-spacing:-.02em}
+.sub{font-size:clamp(16px,2.8vw,26px);color:var(--muted)}
+.qr{background:#fff;padding:3%;border-radius:22px;border:5px solid var(--ink);width:56%;max-width:4.6in;margin:1% 0}
+.qr svg{display:block;width:100%;height:auto}
+.scan{font-size:clamp(22px,4.4vw,40px);font-weight:800}
+.cats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:90%}
+.cats span{border:2px solid var(--ink);border-radius:999px;padding:6px 14px;font-weight:700;font-size:clamp(13px,2vw,18px);background:#fff}
+.url{color:var(--muted);font-size:clamp(12px,1.8vw,16px);word-break:break-all}
+.cookies{position:absolute;font-size:clamp(28px,6vw,56px)}
+.tools{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.tools input{font:inherit;padding:10px 12px;border-radius:10px;border:1.5px solid #d8c7b3;min-width:280px}
+.tools button{font:inherit;font-weight:700;padding:10px 18px;border-radius:10px;border:none;background:var(--red);color:#fff;cursor:pointer}
+@media print{
+  @page{size:letter;margin:0}
+  html,body{background:#fff8ef}
+  body{padding:0;display:block;min-height:0}
+  .poster{width:8.5in;height:11in;border-radius:0;box-shadow:none;gap:.28in}
+  .kicker{font-size:22px}h1{font-size:72px}.sub{font-size:26px}.scan{font-size:40px}.cats span{font-size:18px}.url{font-size:15px}.cookies{font-size:56px}
+  .tools{display:none}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div>
+  <div class="poster">
+    <span class="cookies" style="top:7%;left:7%;transform:rotate(-14deg)">🍪</span>
+    <span class="cookies" style="top:7%;right:7%;transform:rotate(12deg)">🎄</span>
+    <span class="cookies" style="bottom:7%;left:7%;transform:rotate(10deg)">⭐</span>
+    <span class="cookies" style="bottom:7%;right:7%;transform:rotate(-10deg)">🍪</span>
+    <div class="kicker">The Gilmor</div>
+    <h1>Cookie Party</h1>
+    <div class="sub">Taste them all, then cast your votes!</div>
+    <div class="qr" id="qr"></div>
+    <div class="scan">📱 Scan to vote</div>
+    <div class="cats"><span>🎨 Most Creative</span><span>🎄 Most Festive</span><span>😋 Best Tasting</span><span>🏆 Best All Around</span></div>
+    <div class="url" id="url"></div>
+  </div>
+  <form class="tools" id="tools">
+    <label for="link">Link in the QR code:</label>
+    <input id="link" type="url">
+    <button type="button" onclick="print()">Print poster</button>
+  </form>
+</div>
+<script src="/qrcode.js"></script>
+<script>
+const input = document.getElementById("link");
+input.value = new URLSearchParams(location.search).get("url") || location.origin + "/";
+function draw() {
+  const link = input.value.trim() || location.origin + "/";
+  const qr = qrcode(0, "M");
+  qr.addData(link);
+  qr.make();
+  document.getElementById("qr").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, alt: "QR code to the voting page" });
+  document.getElementById("url").textContent = link.replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+input.addEventListener("input", draw);
+draw();
+</script>
+</body>
+</html>

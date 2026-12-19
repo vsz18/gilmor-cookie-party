@@ -1,0 +1,13 @@
+{
+  "name": "gilmor-cookie-party",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cookie party voting: Most Creative, Most Festive, Best Tasting, Best All Around. QR poster included.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
