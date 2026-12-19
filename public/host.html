@@ -42,19 +42,25 @@ h2{font-size:clamp(1.9rem,7vw,2.3rem)}
 .bar.win b::after{content:"leading";margin-left:10px;font-family:var(--mono);font-weight:500;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase}
 .num{font-family:var(--display);font-weight:800;font-size:1.5rem;color:var(--ink);min-width:2ch;text-align:right}
 
-ul.names{list-style:none;margin:0;padding:0}
-ul.names li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1.5px dashed var(--faint)}
-ul.names li:first-child{border-top:none}
-ul.names .nm{flex:1;min-width:180px}
-ul.names .nm b{font-family:var(--display);font-weight:700;font-size:1.25rem;color:var(--ink);letter-spacing:-.01em}
-ul.names .also{font-size:.88rem;color:var(--muted)}
+.add{display:grid;grid-template-columns:1fr 1fr auto;gap:14px 18px;align-items:end}
+.add input{font-size:1.3rem;min-height:48px}
+@media (max-width:620px){.add{grid-template-columns:1fr}.add button{width:100%}}
+ul.cookies{list-style:none;margin:0;padding:0}
+ul.cookies li{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0;border-top:1.5px dashed var(--faint)}
+ul.cookies li:first-child{border-top:none}
+ul.cookies .nm{flex:1;min-width:160px}
+ul.cookies .nm b{font-family:var(--display);font-weight:700;font-size:1.25rem;color:var(--ink);letter-spacing:-.01em}
+ul.cookies .nm span{font-size:.9rem;color:var(--muted)}
+ul.cookies .acts{display:flex;gap:4px}
+ul.cookies .edit{flex:1;display:flex;gap:12px;flex-wrap:wrap;align-items:end;min-width:220px}
+ul.cookies .edit input{flex:1;min-width:140px;font-size:1.15rem;min-height:44px}
 select{font:inherit;font-size:16px;border:1.4px solid var(--ink);border-radius:8px;padding:8px 10px;min-height:44px;background:var(--card);color:var(--ink);max-width:100%}
 .pill{display:inline-flex;align-items:center;gap:8px;border:1.2px solid var(--ink);border-radius:999px;padding:4px 6px 4px 14px;font-size:.95rem;background:var(--card)}
 .linkish{background:none;border:none;color:var(--muted);font-family:var(--sans);font-size:.85rem;letter-spacing:.06em;text-transform:none;min-height:40px;padding:6px 4px;text-decoration:underline}
 .linkish::after{display:none}
 .login{max-width:440px;margin:40px auto;--tint:var(--blush)}
 .error{color:var(--cherry);font-weight:600}
-@media (max-width:480px){ul.names select{width:100%}}
+
 </style>
 </head>
 <body>
@@ -116,21 +122,33 @@ function build() {
         <span class="count" id="count"></span>
       </div>
       <div class="row" id="controls"></div>
-      <p class="note">Nothing to set up: guests write in the cookie names when they vote, and every vote is anonymous.</p>
+      <p class="note" id="hint"></p>
+    </section>
+
+    <section class="card" style="--tint:var(--peach)">
+      <h2>The cookies</h2>
+      <form class="add" id="add" autocomplete="off">
+        <input type="text" name="cname" placeholder="Cookie name" maxlength="60" aria-label="Cookie name" required>
+        <input type="text" name="baker" placeholder="Baked by (optional)" maxlength="40" aria-label="Baked by (optional)">
+        <button class="small">Add cookie</button>
+      </form>
+      <p class="error" id="aerr"></p>
+      <ul class="cookies" id="cookies"></ul>
     </section>
 
     <section class="card" style="--tint:var(--sage)">
       <div class="row between"><h2>Live results</h2><span class="note">Only you can see these until the reveal.</span></div>
       <div class="results" id="results"></div>
-    </section>
-
-    <section class="card" style="--tint:var(--peach)">
-      <h2>Tidy up cookie names</h2>
-      <p class="note">Names that are clearly the same, like "Snickerdoodles" and "snickerdoodle cookie", are already counted together. If two names below are the same cookie, merge them before the reveal.</p>
-      <ul class="names" id="names"></ul>
-      <div id="merged"></div>
       <div><button class="linkish" id="reset">Clear all votes…</button></div>
     </section>`;
+  document.getElementById("add").onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, err = document.getElementById("aerr");
+    try {
+      await api("/api/host/cookies", { name: f.cname.value, baker: f.baker.value });
+      f.reset(); f.cname.focus(); err.textContent = ""; refresh();
+    } catch (x) { err.textContent = x.message; }
+  };
   document.getElementById("reset").onclick = async () => {
     if (!confirm("Delete every vote? This can't be undone.")) return;
     await api("/api/host/reset-votes", {}); refresh();
@@ -148,49 +166,72 @@ function paint() {
   const set = body => () => api("/api/host/settings", body).then(refresh).catch(e => alert(e.message));
   ctl.innerHTML = "";
   const btn = (label, cls, fn, disabled) => { const b = document.createElement("button"); b.textContent = label; b.className = cls; b.onclick = fn; b.disabled = !!disabled; ctl.appendChild(b); };
-  if (s.revealed) btn("Hide winners", "quiet", set({ revealed: false }));
-  else if (s.open) btn("Close voting", "quiet", set({ open: false }));
-  else btn("Open voting", "", set({ open: true }));
-  if (!s.revealed) btn("Reveal the winners", "", () => {
-    if (confirm("Close voting and show the winners on every phone?")) set({ revealed: true })();
-  }, !n);
+  if (s.revealed) {
+    btn("Reopen voting", "", () => {
+      if (confirm("Hide the winners and let guests vote again? Votes already cast are kept.")) set({ revealed: false, open: true })();
+    });
+    btn("Hide winners", "quiet", set({ revealed: false }));
+  } else {
+    if (s.open) btn("Close voting", "quiet", set({ open: false }));
+    else btn("Open voting", "", set({ open: true }), !s.cookies.length);
+    btn("Reveal the winners", "", () => {
+      if (confirm("Close voting and show the winners on every phone?")) set({ revealed: true })();
+    }, !n);
+  }
+  document.getElementById("hint").textContent =
+    s.revealed ? "The winners are showing on every phone. Reopen voting to let guests vote again, or hide the winners."
+    : !s.cookies.length ? "Add the cookies below first. Then you can open voting."
+    : s.open ? "Guests can vote now. Reveal the winners when you're ready; that closes voting."
+    : "Open voting when you're ready for guests to start. Every vote is anonymous.";
 
   document.getElementById("results").innerHTML = s.categories.map(cat => {
     const r = s.results[cat.id], max = Math.max(1, ...r.ranked.map(c => c.votes));
-    const win = new Set(r.winners.map(w => w.key));
+    const win = new Set(r.winners.map(w => w.id));
     return `<div class="res" style="--c:${cat.color};--t:${cat.tint}">
       <div class="top">${icon(cat.icon)}<h3>${esc(cat.label)}</h3></div>
       ${r.ranked.length ? r.ranked.map(c => `
         <div class="bar-row">
-          <div class="bar${win.has(c.key) ? " win" : ""}"><span style="width:${c.votes / max * 100}%"></span><b>${esc(c.name)}</b></div>
-          <span class="num">${c.votes}</span></div>`).join("") : '<p class="note">No votes yet</p>'}
+          <div class="bar${win.has(c.id) ? " win" : ""}"><span style="width:${c.votes / max * 100}%"></span><b>${esc(c.name)}</b></div>
+          <span class="num">${c.votes}</span></div>`).join("") : '<p class="note">No cookies yet</p>'}
     </div>`;
   }).join("");
 
-  // Don't redraw the merge list while the host is choosing from a menu in it.
-  if (!document.getElementById("names").contains(document.activeElement)) {
-    const names = s.names;
-    document.getElementById("names").innerHTML = names.length ? names.map(nm => `
-      <li><div class="nm"><b>${esc(nm.name)}</b> <span class="muted">· ${nm.mentions} ${nm.mentions === 1 ? "vote" : "votes"}</span>
-          ${nm.spellings.length > 1 ? `<div class="also">Also written as: ${nm.spellings.slice(1).map(esc).join(", ")}</div>` : ""}</div>
-        ${names.length > 1 ? `<select data-from="${esc(nm.key)}" aria-label="Merge ${esc(nm.name)} into another cookie">
-          <option value="">Same cookie as…</option>
-          ${names.filter(o => o.key !== nm.key).map(o => `<option value="${esc(o.key)}">${esc(o.name)}</option>`).join("")}
-        </select>` : ""}</li>`).join("")
-      : '<li class="note">Names will appear here as votes come in.</li>';
-    document.querySelectorAll("#names select").forEach(sel => sel.onchange = async () => {
-      if (!sel.value) return;
-      const from = s.names.find(x => x.key === sel.dataset.from).name, into = sel.selectedOptions[0].text;
-      if (!confirm(`Count "${from}" as "${into}"?`)) { sel.value = ""; return; }
-      try { await api("/api/host/merge", { from: sel.dataset.from, into: sel.value }); } catch (e) { alert(e.message); }
-      sel.blur(); refresh();
-    });
-  }
-  document.getElementById("merged").innerHTML = s.merged.length ? `
-    <p class="note" style="margin:6px 0 8px">Merged:</p>
-    <div class="row">${s.merged.map(m => `
-      <span class="pill">${esc(m.name)} → ${esc(m.into)} <button class="linkish" data-from="${esc(m.from)}" style="min-height:0;padding:0 8px">undo</button></span>`).join("")}</div>` : "";
-  document.querySelectorAll("#merged button").forEach(b => b.onclick = () => api("/api/host/unmerge", { from: b.dataset.from }).then(refresh));
+  paintCookies();
+}
+
+// The cookie list. Not redrawn while a cookie is being edited, so polling never wipes what the host is typing.
+let editingId = null;
+function paintCookies() {
+  if (editingId) return;
+  const ul = document.getElementById("cookies");
+  const votesFor = id => s.categories.reduce((n, cat) => n + (s.results[cat.id].ranked.find(c => c.id === id)?.votes || 0), 0);
+  ul.innerHTML = s.cookies.length ? s.cookies.map(c => `
+    <li data-id="${c.id}">
+      <div class="nm"><b>${esc(c.name)}</b>${c.baker ? ` <span>· by ${esc(c.baker)}</span>` : ""}</div>
+      <div class="acts"><button class="linkish" data-act="edit">Edit</button><button class="linkish" data-act="remove">Remove</button></div></li>`).join("")
+    : '<li class="note">No cookies yet. Add the first one above.</li>';
+  ul.querySelectorAll("button[data-act]").forEach(b => b.onclick = async () => {
+    const li = b.closest("li"), c = s.cookies.find(x => x.id === li.dataset.id);
+    if (b.dataset.act === "remove") {
+      const v = votesFor(c.id);
+      const warn = v ? ` It has ${v} ${v === 1 ? "vote" : "votes"}; those guests will be asked to pick again.` : "";
+      if (!confirm(`Remove ${c.name}?${warn}`)) return;
+      try { await api("/api/host/remove", { id: c.id }); } catch (e) { alert(e.message); }
+      return refresh();
+    }
+    editingId = c.id;
+    li.innerHTML = `<form class="edit"><input type="text" name="cname" value="${esc(c.name)}" maxlength="60" aria-label="Cookie name" required>
+        <input type="text" name="baker" value="${esc(c.baker || "")}" maxlength="40" placeholder="Baked by (optional)" aria-label="Baked by">
+        <button class="small">Save</button><button type="button" class="small quiet" data-cancel>Cancel</button></form>`;
+    const f = li.querySelector("form");
+    f.cname.focus();
+    f.querySelector("[data-cancel]").onclick = () => { editingId = null; paintCookies(); };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      try { await api("/api/host/rename", { id: c.id, name: f.cname.value, baker: f.baker.value }); editingId = null; refresh(); }
+      catch (x) { alert(x.message); }
+    };
+  });
 }
 
 document.getElementById("logout").onclick = async () => { await api("/api/host/logout", {}).catch(() => {}); showLogin(); };

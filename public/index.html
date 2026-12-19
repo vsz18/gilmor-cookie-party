@@ -37,6 +37,17 @@ main{max-width:600px;margin:0 auto;padding:22px max(18px,env(safe-area-inset-lef
 .cat h2{font-size:clamp(1.9rem,8vw,2.3rem);flex:1;min-width:0}
 .cat .head svg.tick{width:32px;height:32px;opacity:0;transform:scale(.4) rotate(-12deg);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
 .cat.picked .head svg.tick{opacity:1;transform:none}
+.pick{display:block;width:100%;appearance:none;-webkit-appearance:none;font-family:var(--display);font-weight:600;font-size:1.3rem;letter-spacing:-.01em;
+  color:var(--ink);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f4a35' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.2c2.3 2.2 4.4 4.4 6.6 6.6 2.1-2.3 4.2-4.5 6.4-6.7'/%3E%3C/svg%3E") no-repeat right 16px center/22px;border:1.5px solid var(--ink);border-radius:14px;
+  padding:14px 50px 14px 16px;min-height:58px;cursor:pointer;text-overflow:ellipsis}
+.pick:invalid{color:#b19a90;font-weight:500}
+.pick option{color:var(--text);font-family:var(--sans);font-weight:500}
+.pick:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.cat.picked .pick{background-color:var(--t)}
+.notice{color:var(--ink);font-weight:600}
+.winner .by{font-size:.95rem;color:var(--muted);margin-top:-2px}
+.winner.hidden .by{opacity:0}
+.winner .by{transition:opacity .6s ease}
 
 .error{color:var(--cherry);font-weight:600;text-align:center}
 .error:empty{display:none}
@@ -113,12 +124,12 @@ async function load() {
 
 function render() {
   // Only rebuild when the screen itself changes, so polling never wipes what someone is typing.
-  const key = JSON.stringify([state.open, state.revealed, state.ballot, state.winners, editing]);
+  const key = JSON.stringify([state.open, state.revealed, state.ballot, state.winners, state.cookies, editing]);
   if (key === shownKey) return;
   shownKey = key;
   if (state.revealed) renderWinners();
   else if (!state.open) renderWaiting();
-  else if (state.ballot && !editing) renderThanks();
+  else if (ballotComplete() && !editing) renderThanks();
   else renderForm();
 }
 
@@ -133,37 +144,48 @@ function renderWaiting() {
     </div>`;
 }
 
+// A ballot is incomplete if the host removed a cookie someone had picked; they're asked to choose again.
+const ballotComplete = () => !!state.ballot && state.categories.every(c => state.ballot.votes[c.id]);
+const cookieById = id => state.cookies.find(c => c.id === id);
+
+// Each phone sees the cookies in its own random order, so the cookie listed first doesn't get an edge.
+function shuffled(cookies) {
+  let seed = localStorage.getItem("cp_seed");
+  if (!seed) { seed = String(Math.random()); localStorage.setItem("cp_seed", seed); }
+  const score = id => { let h = 2166136261; for (const ch of seed + id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+  return [...cookies].sort((a, b) => score(a.id) - score(b.id));
+}
+
 function renderForm() {
   const prev = state.ballot?.votes || {};
+  const cookies = shuffled(state.cookies);
+  const repick = state.ballot && !ballotComplete();
   app.innerHTML = `
     <form id="vote" style="display:grid;gap:34px" novalidate autocomplete="off">
       <div class="card intro" style="--tint:var(--blush)">
         <div class="label">How to vote</div>
-        <p>Write the name of your favorite cookie in each category. The same cookie may win more than once, and every vote is anonymous.</p>
+        <p>Pick your favorite cookie in each category. The same cookie may win more than once, and every vote is anonymous.</p>
+        ${repick ? '<p class="notice">One of the cookies you picked was taken off the list. Please choose again where it\'s blank.</p>' : ""}
       </div>
       ${state.categories.map(cat => `
         <section class="card cat${prev[cat.id] ? " picked" : ""}" data-cat="${cat.id}" style="${vars(cat)}">
           <div class="head">
             ${icon(cat.icon)}
-            <h2>${esc(cat.label)}</h2>
+            <h2 id="h-${cat.id}">${esc(cat.label)}</h2>
             ${icon("check", "tick")}
           </div>
-          <input type="text" name="${cat.id}" maxlength="50" value="${esc(prev[cat.id] || "")}" placeholder="Your favorite…" aria-label="${esc(cat.label)}" enterkeyhint="next">
+          <select class="pick" name="${cat.id}" aria-labelledby="h-${cat.id}" required>
+            <option value="" disabled${prev[cat.id] ? "" : " selected"}>Select one</option>
+            ${cookies.map(c => `<option value="${c.id}"${prev[cat.id] === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("")}
+          </select>
         </section>`).join("")}
       <p id="err" class="error" role="alert"></p>
       <button type="submit" class="block">${state.ballot ? "Update my votes" : "Send my votes"}</button>
-      ${state.ballot ? '<button type="button" class="quiet block small" id="cancel">Never mind</button>' : ""}
+      ${ballotComplete() ? '<button type="button" class="quiet block small" id="cancel">Never mind</button>' : ""}
     </form>`;
   const form = document.getElementById("vote");
-  form.addEventListener("input", e => {
-    const cat = e.target.closest(".cat");
-    if (cat) cat.classList.toggle("picked", !!e.target.value.trim());
-  });
-  // On a phone keyboard, "next" jumps to the next category instead of sending the form early.
-  form.addEventListener("keydown", e => {
-    if (e.key !== "Enter" || e.target.tagName !== "INPUT") return;
-    const inputs = [...form.querySelectorAll("input")], i = inputs.indexOf(e.target);
-    if (i < inputs.length - 1) { e.preventDefault(); inputs[i + 1].focus(); inputs[i + 1].scrollIntoView({ behavior: "smooth", block: "center" }); }
+  form.addEventListener("change", e => {
+    if (e.target.matches(".pick")) e.target.closest(".cat").classList.toggle("picked", !!e.target.value);
   });
   document.getElementById("cancel")?.addEventListener("click", () => { editing = false; render(); });
   form.addEventListener("submit", submit);
@@ -173,12 +195,12 @@ async function submit(e) {
   e.preventDefault();
   const form = e.target, err = document.getElementById("err");
   const votes = {};
-  for (const cat of state.categories) votes[cat.id] = form[cat.id].value.trim();
+  for (const cat of state.categories) votes[cat.id] = form.querySelector(`select[name="${cat.id}"]`).value;
   const missing = state.categories.find(c => !votes[c.id]);
   if (missing) {
-    err.textContent = `Please choose a cookie for ${missing.label}.`;
-    form[missing.id].focus();
-    form[missing.id].scrollIntoView({ behavior: "smooth", block: "center" });
+    err.textContent = `Please pick a cookie for ${missing.label}.`;
+    form.querySelector(`[data-cat="${missing.id}"]`).scrollIntoView({ behavior: "smooth", block: "center" });
+    form.querySelector(`select[name="${missing.id}"]`).focus({ preventScroll: true });
     return;
   }
   const btn = form.querySelector("button[type=submit]");
@@ -186,7 +208,7 @@ async function submit(e) {
   try {
     const r = await fetch("/api/vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ votes }) });
     const out = await r.json();
-    if (!r.ok) { err.textContent = out.error; btn.disabled = false; return; }
+    if (!r.ok) { err.textContent = out.error; btn.disabled = false; load(); return; }
     state.ballot = out.ballot; editing = false;
     render(); window.scrollTo({ top: 0, behavior: "smooth" }); rain(50);
   } catch { err.textContent = "We couldn't reach the server. Please try again."; btn.disabled = false; }
@@ -203,7 +225,7 @@ function renderThanks() {
       <ul class="picks">
         ${state.categories.map(cat => `
           <li style="${vars(cat)}">${icon(cat.icon)}
-            <span><div class="label">${esc(cat.label)}</div><div class="name">${esc(b.votes[cat.id])}</div></span></li>`).join("")}
+            <span><div class="label">${esc(cat.label)}</div><div class="name">${esc(cookieById(b.votes[cat.id])?.name || "")}</div></span></li>`).join("")}
       </ul>
       <button class="quiet small block" id="edit">Change my votes</button>
     </div>`;
@@ -220,7 +242,7 @@ function renderWinners() {
       return `<div class="card winner${animate ? " hidden" : ""}" style="${vars(cat)};animation-delay:${i * .3}s">
         <div class="lbl">${icon(cat.icon)}<span class="label">${esc(cat.label)}</span></div>
         <div class="names">
-          ${w.length ? w.map(c => `<div class="name">${esc(c.name)}</div>`).join('<div class="and">and</div>') : '<div class="muted">No votes</div>'}
+          ${w.length ? w.map(c => `<div class="name">${esc(c.name)}</div>${c.baker ? `<div class="by">by ${esc(c.baker)}</div>` : ""}`).join('<div class="and">and</div>') : '<div class="muted">No votes</div>'}
           ${w.length > 1 ? '<div class="and">It\'s a tie</div>' : ""}
         </div>
         ${icon("laurel", "laurel")}

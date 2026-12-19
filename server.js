@@ -1,7 +1,6 @@
 // 2026 Gilmor Cookie Party voting. No dependencies: run with `node server.js`.
-// Pages: /  (vote)   /host  (organizer: open/close voting, results, tidy up names)   /poster  (printable QR code)
-// Voters type the cookie names themselves. Names that are clearly the same cookie
-// ("Snickerdoodles", "snickerdoodle cookies") are counted together, and the host can merge any others.
+// Pages: /  (vote)   /host  (organizer: cookie list, open/close voting, results)   /poster  (printable QR code)
+// The host enters the cookies; guests pick one cookie per category. Votes are anonymous: one ballot per phone.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -49,61 +48,34 @@ data.open ??= false; data.revealed ??= false;
 data.ballots ||= {}; data.hostSessions ||= {};
 // Votes are anonymous: drop any voter names saved by an earlier version.
 for (const b of Object.values(data.ballots)) delete b.name;
-data.merges ||= {}; // name key -> the name key it was merged into
-data.mergeLabels ||= {}; // name key -> how that name looked when it was merged, for the host's undo list
-// The first version had the host enter a cookie list; those ballots pointed at cookie ids, so drop them.
-if (data.cookies) {
-  delete data.cookies; delete data.nextNum;
-  for (const [t, b] of Object.entries(data.ballots)) if (Object.values(b.votes).some(v => typeof v !== "string" || /^[a-f0-9]{12}$/.test(v))) delete data.ballots[t];
+data.cookies ||= []; // [{ id, num, name, baker }], entered by the host
+data.nextNum ||= 1;
+// An earlier version had guests write in names; drop merge data and any vote that isn't one of the host's cookies.
+delete data.merges; delete data.mergeLabels;
+const cookieIds = () => new Set(data.cookies.map(c => c.id));
+function dropVotesNotOnMenu() {
+  const ids = cookieIds();
+  for (const [t, b] of Object.entries(data.ballots)) {
+    for (const cat of Object.keys(b.votes)) if (!ids.has(b.votes[cat])) delete b.votes[cat];
+    if (!Object.keys(b.votes).length) delete data.ballots[t];
+  }
 }
 function save() {
   const tmp = DATA_FILE + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
   fs.renameSync(tmp, DATA_FILE);
 }
+dropVotesNotOnMenu();
 save();
 
-// ---------- cookie names ----------
+// ---------- results ----------
 const tidy = s => String(s || "").trim().replace(/\s+/g, " ");
-// "Snickerdoodle Cookies!" and "snickerdoodles" both become "snickerdoodle".
-function nameKey(raw) {
-  const words = tidy(raw).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]/g, "").split(" ").filter(Boolean);
-  const kept = words.filter(w => !/^(cookies?|the|a)$/.test(w));
-  const key = (kept.length ? kept : words).map(w =>
-    w === "men" ? "man" : w.length > 4 && w.endsWith("ies") ? w.slice(0, -3) + "y" : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w
-  ).join("");
-  return key || tidy(raw).toLowerCase();
-}
-function resolve(key) {
-  const seen = new Set();
-  while (data.merges[key] && !seen.has(key)) { seen.add(key); key = data.merges[key]; }
-  return key;
-}
-const niceCase = s => (s === s.toLowerCase() ? s.replace(/\b[a-z]/g, c => c.toUpperCase()) : s);
-
-// Every cookie name in use: its key, the spelling most people used, and how many votes mention it.
-function cookieNames() {
-  const groups = new Map(); // key -> Map(spelling -> count)
-  for (const b of Object.values(data.ballots)) for (const raw of Object.values(b.votes)) {
-    const key = resolve(nameKey(raw)), spelling = niceCase(tidy(raw));
-    if (!groups.has(key)) groups.set(key, new Map());
-    const m = groups.get(key);
-    m.set(spelling, (m.get(spelling) || 0) + 1);
-  }
-  const out = new Map();
-  for (const [key, spellings] of groups) {
-    const sorted = [...spellings].sort((a, b) => b[1] - a[1]);
-    out.set(key, { key, name: sorted[0][0], mentions: sorted.reduce((n, s) => n + s[1], 0), spellings: sorted.map(s => s[0]) });
-  }
-  return out;
-}
 function results() {
-  const names = cookieNames(), out = {};
+  const out = {};
   for (const cat of CAT_IDS) {
-    const counts = new Map();
-    for (const b of Object.values(data.ballots)) { const k = resolve(nameKey(b.votes[cat])); counts.set(k, (counts.get(k) || 0) + 1); }
-    const ranked = [...counts].map(([key, votes]) => ({ key, name: names.get(key).name, votes }))
-      .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
+    const counts = new Map(data.cookies.map(c => [c.id, 0]));
+    for (const b of Object.values(data.ballots)) if (counts.has(b.votes[cat])) counts.set(b.votes[cat], counts.get(b.votes[cat]) + 1);
+    const ranked = data.cookies.map(c => ({ ...c, votes: counts.get(c.id) })).sort((a, b) => b.votes - a.votes || a.num - b.num);
     const top = ranked[0]?.votes || 0;
     out[cat] = { ranked, winners: ranked.filter(c => c.votes === top && top > 0) };
   }
@@ -161,17 +133,17 @@ const server = http.createServer(async (req, res) => {
       // Voters only ever see their own ballot, never what anyone else picked, until the host reveals the winners.
       const ballot = data.ballots[readCookie(req, "cp_voter")] || null;
       return send(res, 200, {
-        categories: CATEGORIES, open: data.open, revealed: data.revealed,
+        categories: CATEGORIES, cookies: data.cookies, open: data.open, revealed: data.revealed,
         ballot, winners: data.revealed ? winnersOnly() : null,
       });
     }
     if (req.method === "POST" && p === "/api/vote") {
       if (!data.open) return send(res, 400, { error: data.revealed ? "Voting is closed. Check out the winners!" : "Voting isn't open yet." });
       const body = await readBody(req);
-      const votes = {};
+      const votes = {}, ids = cookieIds();
       for (const cat of CATEGORIES) {
-        const v = tidy(body.votes?.[cat.id]).slice(0, 50);
-        if (!v) return send(res, 400, { error: `Type a cookie for ${cat.label}.` });
+        const v = body.votes?.[cat.id];
+        if (!ids.has(v)) return send(res, 400, { error: `Please pick a cookie for ${cat.label}.` });
         votes[cat.id] = v;
       }
       // Anonymous: no names are asked for or kept. One ballot per phone; voting again replaces it.
@@ -193,37 +165,48 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/host/")) {
       if (!isHost(req)) return send(res, 401, { error: "login" });
       if (req.method === "GET" && p === "/api/host/state") {
-        const names = [...cookieNames().values()].sort((a, b) => a.name.localeCompare(b.name));
-        const merged = Object.entries(data.merges).map(([from, to]) => ({
-          from, name: data.mergeLabels[from] || from, into: names.find(n => n.key === resolve(to))?.name || to,
-        }));
-        return send(res, 200, { categories: CATEGORIES, open: data.open, revealed: data.revealed, ballotCount: Object.keys(data.ballots).length, names, merged, results: results() });
+        return send(res, 200, { categories: CATEGORIES, cookies: data.cookies, open: data.open, revealed: data.revealed, ballotCount: Object.keys(data.ballots).length, results: results() });
       }
-      if (req.method === "POST" && p === "/api/host/merge") {
-        const { from, into } = await readBody(req);
-        if (typeof from !== "string" || typeof into !== "string" || !from || !into) return send(res, 400, { error: "Pick two cookies." });
-        if (resolve(into) === resolve(from)) return send(res, 400, { error: "Those are already the same cookie." });
-        data.mergeLabels[resolve(from)] = cookieNames().get(resolve(from))?.name || from;
-        data.merges[resolve(from)] = resolve(into);
+      if (req.method === "POST" && p === "/api/host/cookies") {
+        const body = await readBody(req);
+        const name = tidy(body.name).slice(0, 60), baker = tidy(body.baker).slice(0, 40);
+        if (!name) return send(res, 400, { error: "Give the cookie a name." });
+        if (data.cookies.some(c => c.name.toLowerCase() === name.toLowerCase())) return send(res, 400, { error: `"${name}" is already on the list.` });
+        data.cookies.push({ id: crypto.randomBytes(6).toString("hex"), num: data.nextNum++, name, baker });
         save();
         return send(res, 200, { ok: true });
       }
-      if (req.method === "POST" && p === "/api/host/unmerge") {
-        const { from } = await readBody(req);
-        delete data.merges[from]; delete data.mergeLabels[from];
+      if (req.method === "POST" && p === "/api/host/rename") {
+        const body = await readBody(req);
+        const c = data.cookies.find(c => c.id === body.id);
+        if (!c) return send(res, 404, { error: "That cookie isn't on the list." });
+        const name = tidy(body.name).slice(0, 60);
+        if (!name) return send(res, 400, { error: "Give the cookie a name." });
+        c.name = name;
+        if (typeof body.baker === "string") c.baker = tidy(body.baker).slice(0, 40);
+        save();
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === "POST" && p === "/api/host/remove") {
+        const { id } = await readBody(req);
+        data.cookies = data.cookies.filter(c => c.id !== id);
+        // Guests who voted for it keep their other picks and are asked to choose again for that category.
+        dropVotesNotOnMenu();
         save();
         return send(res, 200, { ok: true });
       }
       if (req.method === "POST" && p === "/api/host/settings") {
         const body = await readBody(req);
-        if (typeof body.open === "boolean") data.open = body.open;
+        if (body.open === true && !data.cookies.length) return send(res, 400, { error: "Add the cookies before opening voting." });
+        // Apply "revealed" first so "reopen voting" ({ revealed: false, open: true }) works in one step.
         if (typeof body.revealed === "boolean") data.revealed = body.revealed;
+        if (typeof body.open === "boolean") data.open = body.open;
         if (data.revealed) data.open = false;
         save();
         return send(res, 200, { ok: true });
       }
       if (req.method === "POST" && p === "/api/host/reset-votes") {
-        data.ballots = {}; data.merges = {}; data.mergeLabels = {}; data.revealed = false;
+        data.ballots = {}; data.revealed = false;
         save();
         return send(res, 200, { ok: true });
       }
