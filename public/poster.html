@@ -8,6 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='27' fill='%23f7eddf' stroke='%238f1d1d' stroke-width='3.5'/><circle cx='22' cy='23' r='3.6' fill='%231f4a35'/><circle cx='38' cy='18' r='3.2' fill='%231f4a35'/><circle cx='42' cy='36' r='3.6' fill='%231f4a35'/><circle cx='26' cy='41' r='3.4' fill='%231f4a35'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap">
 <style>
 html{background:#faf7f2}
 body{background:#faf7f2;display:grid;place-items:center;padding:28px}
@@ -21,6 +22,16 @@ body{background:#faf7f2;display:grid;place-items:center;padding:28px}
 h1{font-size:clamp(60px,14vw,132px);line-height:.9;margin-top:.12em}
 .qr-wrap{position:relative;width:50%;max-width:4.1in}
 .qr-wrap .card{padding:8%;--tint:var(--peach)}
+.qr-wrap .card::before,.qr-wrap .card::after{filter:url(#rough-strong)}
+/* Pen-drawn inner border and doodles in the side margins */
+.frame{position:absolute;top:86px;left:22px;right:22px;bottom:22px;width:calc(100% - 44px);height:calc(100% - 108px);pointer-events:none;overflow:visible}
+.frame path{fill:none;stroke:var(--ink2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.doodles{position:absolute;inset:0;pointer-events:none}
+.doodles svg{position:absolute;height:auto}
+.doodles .red{color:var(--ink)}
+h1{position:relative}
+.swash{display:block;width:62%;height:auto;margin:-.1em auto 0}
+.note{position:absolute;font-family:"Caveat",cursive;font-weight:600;color:var(--ink);font-size:clamp(20px,3.6vw,34px);line-height:1;white-space:nowrap}
 .qr svg{display:block;width:100%;height:auto}
 .qr-wrap .c{position:absolute;width:24%;height:auto}
 .scan{font-family:var(--display);font-weight:800;color:var(--ink);letter-spacing:-.025em;font-size:clamp(36px,7vw,66px);line-height:1}
@@ -45,10 +56,31 @@ h1{font-size:clamp(60px,14vw,132px);line-height:.9;margin-top:.12em}
 <div>
   <div class="poster" id="poster">
     <div class="awning" aria-hidden="true"></div>
+    <!-- Pen-drawn frame: a slightly wobbly rounded rectangle, drawn twice like a sketch -->
+    <svg class="frame" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M14 4C200 1 420 7 600 3S880 6 986 4c9 1 11 6 11 14-2 160 3 330 0 500s4 340 1 466c-1 8-5 12-13 12-190-3-400 4-590 0S110 999 16 996c-8-1-12-5-12-13 2-170-3-330 1-500S1 160 3 18C4 8 7 4 14 4z"/>
+      <path d="M22 9C230 7 450 11 640 8s270 4 338 2c6 1 9 6 9 12 1 150-2 300 1 460s-2 330 1 480c0 6-3 9-9 9-170-1-380 3-560-1S120 994 24 991c-6 0-9-4-10-10C16 820 12 660 15 500S10 170 12 21c0-7 4-11 10-12z" stroke-width="0.8" opacity=".45"/>
+    </svg>
+    <div class="doodles" aria-hidden="true">
+      <i data-icon="star" style="top:13%;left:6%;width:13%;transform:rotate(-12deg)"></i>
+      <i data-icon="sparkle" class="red" style="top:12%;right:15%;width:4%"></i>
+      <i data-icon="sparkle" style="top:17.5%;right:10%;width:2.6%"></i>
+      <i data-icon="sparkle" class="red" style="top:30%;left:8%;width:2.8%"></i>
+      <i data-icon="gingerbread" style="top:15%;right:6%;width:13%;transform:rotate(9deg)"></i>
+      <i data-icon="whisk" style="top:48%;left:5.5%;width:12%;transform:rotate(-18deg)"></i>
+      <i data-icon="arrow" class="red" style="top:51%;right:9%;width:12%;transform:rotate(-8deg)"></i>
+      <span class="note" style="top:47.2%;right:5%;transform:rotate(6deg)">scan me!</span>
+      <i data-icon="cookie" style="top:66%;right:6%;width:11%;transform:rotate(16deg)"></i>
+      <i data-icon="sparkle" class="red" style="bottom:6%;left:7%;width:3%"></i>
+      <i data-icon="rollingpin" style="top:69%;left:4.5%;width:15%;transform:rotate(-16deg)"></i>
+      <i data-icon="heart" class="red" style="bottom:7%;right:6%;width:9%;transform:rotate(10deg)"></i>
+      <i data-icon="sparkle" style="bottom:17%;right:4.5%;width:2.6%"></i>
+    </div>
     <div class="inner">
       <div>
         <div class="label">The 2026 Gilmor</div>
         <h1>Cookie Party</h1>
+        <i data-icon="swash" class="swash"></i>
       </div>
       <div class="qr-wrap">
         <div class="card"><div class="qr" id="qr"></div></div>

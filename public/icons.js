@@ -10,6 +10,10 @@
         <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="1" seed="7"/>
         <feDisplacementMap in="SourceGraphic" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
       </filter>
+      <filter id="rough-strong" x="-3%" y="-3%" width="106%" height="106%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="11"/>
+        <feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
       <filter id="rough-line" x="-10%" y="-10%" width="120%" height="120%">
         <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3"/>
         <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G"/>
@@ -75,6 +79,21 @@
     return out + `<path d="M74 54c3 2 9 2 12 0M80 54l-3 7M80 54l3 7" stroke-width="1.6"/>`;
   }
 
+  function starCookie() {
+    const cx = 32, cy = 33, wobble = [1, .96, 1.03, .98, 1.02];
+    const pts = (R, r) => Array.from({ length: 10 }, (_, i) => {
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2, rad = (i % 2 ? r : R) * wobble[Math.floor(i / 2)];
+      return [cx + rad * Math.cos(a), cy + rad * Math.sin(a)];
+    });
+    // Rounded star: curve through each point toward the next for soft, baked corners.
+    const path = ps => ps.map((p, i) => {
+      const n = ps[(i + 1) % ps.length], mx = (p[0] + n[0]) / 2, my = (p[1] + n[1]) / 2;
+      return (i ? "" : `M${r((p[0] + ps[ps.length - 1][0]) / 2)} ${r((p[1] + ps[ps.length - 1][1]) / 2)}`) + `Q${r(p[0])} ${r(p[1])} ${r(mx)} ${r(my)}`;
+    }).join("") + "Z";
+    return `<path d="${path(pts(29, 14))}"/><path d="${path(pts(21, 10))}" stroke-dasharray="1 4.2" stroke-width="2.2"/>
+      <circle class="fill" cx="32" cy="33" r="2.2"/>`;
+  }
+
   const ICONS = {
     cookie: { vb: "0 0 64 64", body: `
       <path d="M33 5.6c13.4.5 24.9 11.1 25.1 25.5.3 14.9-11.3 27-25.9 27.3C17.7 58.7 6.1 47.3 5.9 32.9 5.7 17.9 17.6 5 33 5.6z"/>
@@ -100,6 +119,30 @@
     rosette: { vb: "0 0 64 64", body: null, build: rosette },
     laurel: { vb: "0 0 160 64", body: null, build: laurel },
     check: { vb: "0 0 64 64", body: `<path d="M9 35.5c4.9 4.6 8.6 9.2 12.4 15.7C29.6 34.1 40.6 20.4 56.5 9.5" stroke-width="3.4"/>` },
+    gingerbread: { vb: "0 0 64 64", body: `
+      <circle cx="32" cy="12.5" r="8.6"/>
+      <path d="M24.6 21.4C18.4 22.4 8.4 23.4 8 29.4c-.3 4.4 6 4.2 14 2.6l-1.9 13.6c-4.6 6.4-6.4 12.2-1.6 14.2 4 1.6 7.2-4.6 13.4-11.4 6.2 6.8 9.4 13 13.4 11.4 4.8-2 3-7.8-1.6-14.2L41.8 32c8 1.6 14.3 1.8 14-2.6-.4-6-10.4-7-16.6-8"/>
+      <circle class="fill" cx="29" cy="11" r="1.3"/><circle class="fill" cx="35" cy="11" r="1.3"/>
+      <path d="M28.6 15.2c2.2 1.8 4.6 1.8 6.8 0" stroke-width="1.6"/>
+      <circle class="fill" cx="32" cy="28" r="1.7"/><circle class="fill" cx="32" cy="35" r="1.7"/><circle class="fill" cx="32" cy="42" r="1.7"/>
+      <path d="M11 27.4l2-2 2 2 2-2M47 27.4l2-2 2 2 2-2M19.5 55.5l2-2 2 2M40.5 55.5l2-2 2 2" stroke-width="1.5"/>` },
+    star: { vb: "0 0 64 64", body: null, build: starCookie },
+    whisk: { vb: "0 0 64 64", body: `
+      <path d="M29.2 39.5h5.6l-.6 19.4c-.1 2.6-4.3 2.6-4.4 0z"/>
+      <path d="M32 39.5C18.5 31 19.5 7.5 32 3.5c12.5 4 13.5 27.5 0 36"/>
+      <path d="M32 39.5C25 30 25.6 9 32 3.5c6.4 5.5 7 26.5 0 36" stroke-width="1.6"/>
+      <path d="M32 39.5V3.5" stroke-width="1.4"/>
+      <path d="M27.5 40.5h9" />` },
+    rollingpin: { vb: "0 0 64 64", body: `
+      <rect x="15" y="23.5" width="34" height="17" rx="7"/>
+      <path d="M15 32H6.5M49 32h8.5"/>
+      <rect x="1.5" y="28.2" width="6" height="7.6" rx="3"/><rect x="56.5" y="28.2" width="6" height="7.6" rx="3"/>
+      <path d="M21 28.5c3-.8 7-.9 10-.4M36 36.2c3 .5 6.6.3 9-.5" stroke-width="1.4"/>` },
+    arrow: { vb: "0 0 120 80", body: `
+      <path d="M112 12C82 4 46 12 30 48c-2 5-3.5 10-4.2 16"/>
+      <path d="M14.5 52.5c4 4.4 7.6 8.4 11.3 12.8 4.8-4 9.4-7.4 14.6-10.4"/>` },
+    sparkle: { vb: "0 0 24 24", body: `<path d="M12 1.5c.8 6.6 3 9.2 10.3 10.5-7.3 1.2-9.5 3.8-10.3 10.5-.9-6.7-3.1-9.3-10.4-10.5C8.9 10.7 11.1 8.1 12 1.5z" stroke-width="1.6"/>` },
+    swash: { vb: "0 0 300 30", body: `<path d="M6 19C60 7 140 5 210 11c30 2.6 58 6.6 86 2.4"/><path d="M48 26c56-6 132-7 196-1.6" stroke-width="1.5"/>` },
     flourish: { vb: "0 0 220 24", body: `<path d="M4 13c26-9 44 7 70-1 12-3.7 19-8 32-3.5M114 8.5c13-4.5 20-.2 32 3.5 26 8 44-8 70 1"/><circle class="fill" cx="110" cy="9" r="2.6"/>` },
   };
 

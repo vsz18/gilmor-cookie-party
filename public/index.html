@@ -10,10 +10,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/theme.css">
 <style>
-header{text-align:center;padding:30px 18px 4px}
+body{position:relative}
+header{position:relative;max-width:600px;margin:0 auto;text-align:center;padding:30px 18px 4px}
+header .doodle{position:absolute;height:auto;pointer-events:none}
+header .swash{display:block;width:min(260px,66vw);height:auto;margin:6px auto 0}
+svg.ink.red{color:var(--ink)}
+/* Doodles down the side margins, only where there is room for them */
+.doodles{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;display:none}
+.doodles svg{position:absolute;height:auto}
+.doodles .l{left:calc(50% - 300px - var(--off,150px) - var(--w) / 2)}
+.doodles .r{left:calc(50% + 300px + var(--off,150px) - var(--w) / 2)}
+.doodles svg{width:var(--w)}
+@media (min-width:860px){.doodles{display:block}}
+@media (max-width:1000px){.doodles{--off:110px}}
+main{position:relative;z-index:1}
 header .cookie{width:clamp(96px,27vw,124px);height:auto;display:block;margin:0 auto 14px;animation:sway 6s ease-in-out infinite}
 header h1{font-size:clamp(3.6rem,17vw,5.6rem);margin:10px 0 0}
-header .flourish{width:min(200px,56vw);height:22px;display:block;margin:16px auto 0}
+
 
 main{max-width:600px;margin:0 auto;padding:22px max(18px,env(safe-area-inset-left)) calc(56px + var(--safe-bottom));display:grid;gap:34px}
 .intro p{color:var(--text)}
@@ -46,15 +59,40 @@ main{max-width:600px;margin:0 auto;padding:22px max(18px,env(safe-area-inset-lef
 .winner .name{font-family:var(--display);font-weight:800;font-size:clamp(2.3rem,10.5vw,3.1rem);line-height:1;letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere}
 .winner .and{font-family:var(--mono);font-size:.9rem;color:var(--muted);text-transform:uppercase;letter-spacing:.14em}
 .winner .laurel{width:150px;height:60px;margin-top:2px;stroke-width:1.5}
+/* Sprinkle reveal: names, ties and laurels stay hidden until the sprinkles have spelled the name out */
+.winner .names{display:grid;gap:6px;justify-items:center}
+.winner.hidden .name,.winner.hidden .and,.winner.hidden .muted{opacity:0}
+.winner.hidden .laurel{opacity:0;transform:scale(.7)}
+.winner .name,.winner .and,.winner .muted{transition:opacity .6s ease}
+.winner .laurel{transition:opacity .5s ease .25s,transform .6s cubic-bezier(.3,1.5,.5,1) .25s}
+.sprinkle-stage{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60}
 </style>
 </head>
 <body>
 <div class="awning" aria-hidden="true"></div>
+<div class="doodles" aria-hidden="true">
+  <i data-icon="whisk" class="l" style="--w:76px;top:560px;transform:rotate(-16deg)"></i>
+  <i data-icon="sparkle" class="l red" style="--w:22px;top:820px;--off:110px"></i>
+  <i data-icon="rollingpin" class="l" style="--w:120px;top:1020px;transform:rotate(-14deg)"></i>
+  <i data-icon="heart" class="l red" style="--w:66px;top:1380px;transform:rotate(-8deg)"></i>
+  <i data-icon="sparkle" class="l" style="--w:18px;top:1600px;--off:180px"></i>
+  <i data-icon="sprig" class="l" style="--w:84px;top:1780px;transform:rotate(-10deg)"></i>
+  <i data-icon="cookie" class="r" style="--w:88px;top:640px;transform:rotate(14deg)"></i>
+  <i data-icon="sparkle" class="r red" style="--w:20px;top:900px;--off:190px"></i>
+  <i data-icon="star" class="r" style="--w:84px;top:1120px;transform:rotate(10deg)"></i>
+  <i data-icon="gingerbread" class="r" style="--w:84px;top:1460px;transform:rotate(8deg)"></i>
+  <i data-icon="sparkle" class="r red" style="--w:22px;top:1720px;--off:110px"></i>
+</div>
 <header>
+  <i data-icon="star" class="doodle" style="top:64px;left:4%;width:clamp(48px,14vw,74px);transform:rotate(-14deg)"></i>
+  <i data-icon="gingerbread" class="doodle" style="top:52px;right:4%;width:clamp(48px,14vw,74px);transform:rotate(10deg)"></i>
+  <i data-icon="sparkle" class="doodle red" style="top:182px;right:12%;width:clamp(14px,4vw,20px)"></i>
+  <i data-icon="sparkle" class="doodle" style="top:28px;left:28%;width:clamp(12px,3.4vw,16px)"></i>
+  <i data-icon="sparkle" class="doodle red" style="top:262px;left:3%;width:clamp(13px,3.6vw,18px)"></i>
   <i data-icon="cookie" class="cookie"></i>
   <div class="label">The 2026 Gilmor</div>
   <h1>Cookie Party</h1>
-  <i data-icon="flourish" class="flourish"></i>
+  <i data-icon="swash" class="swash"></i>
 </header>
 <main id="app"><p class="center muted">Loading…</p></main>
 
@@ -62,7 +100,7 @@ main{max-width:600px;margin:0 auto;padding:22px max(18px,env(safe-area-inset-lef
 <script>
 const app = document.getElementById("app");
 const SPRINKLES = ["#8f1d1d", "#1f4a35", "#f7dfe1", "#d5dfb9", "#f3d3bd", "#f4e5ca"];
-let state = null, editing = false, shownKey = "";
+let state = null, editing = false, shownKey = "", revealed = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const vars = cat => `--c:${cat.color};--t:${cat.tint}`;
 
@@ -173,18 +211,124 @@ function renderThanks() {
 }
 
 function renderWinners() {
+  // Play the sprinkle reveal the first time the winners appear on this page (not for people with reduced motion).
+  const animate = !revealed && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   app.innerHTML = `
     <div class="winners-head"><div class="label">Voting is closed</div><h2>The Winners</h2></div>
     ${state.categories.map((cat, i) => {
       const w = state.winners[cat.id] || [];
-      return `<div class="card winner" style="${vars(cat)};animation-delay:${i * .3}s">
+      return `<div class="card winner${animate ? " hidden" : ""}" style="${vars(cat)};animation-delay:${i * .3}s">
         <div class="lbl">${icon(cat.icon)}<span class="label">${esc(cat.label)}</span></div>
-        ${w.length ? w.map(c => `<div class="name">${esc(c.name)}</div>`).join('<div class="and">and</div>') : '<div class="muted">No votes</div>'}
-        ${w.length > 1 ? '<div class="and">It\'s a tie</div>' : ""}
+        <div class="names">
+          ${w.length ? w.map(c => `<div class="name">${esc(c.name)}</div>`).join('<div class="and">and</div>') : '<div class="muted">No votes</div>'}
+          ${w.length > 1 ? '<div class="and">It\'s a tie</div>' : ""}
+        </div>
         ${icon("laurel", "laurel")}
       </div>`;
     }).join("")}`;
-  if (!sessionStorage.getItem("cp_celebrated")) { sessionStorage.setItem("cp_celebrated", "1"); rain(110); }
+  if (animate) { revealed = true; sprinkleReveal([...app.querySelectorAll(".winner")]); }
+}
+
+// ---------- Sprinkle reveal ----------
+// Sprinkles pour down from the top of the screen and land in the shape of each winning cookie's name,
+// one category at a time. Then the name appears in ink, the sprinkles melt away and the laurel pops in.
+const REVEAL_COLORS = ["#8f1d1d", "#8f1d1d", "#1f4a35", "#1f4a35", "#c4566b", "#c98d22"];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Points inside the letters of an element's text, relative to the element, matching how it is laid out on screen.
+function letterPoints(el) {
+  const box = el.getBoundingClientRect(), cs = getComputedStyle(el), size = parseFloat(cs.fontSize);
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(box.width); c.height = Math.ceil(box.height);
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  g.textBaseline = "alphabetic";
+  const ascent = g.measureText("Hg").fontBoundingBoxAscent || size * .8;
+  const text = el.firstChild, range = document.createRange();
+  for (let i = 0; text && i < text.length; i++) {
+    if (!text.data[i].trim()) continue;
+    range.setStart(text, i); range.setEnd(text, i + 1);
+    const r = range.getBoundingClientRect();
+    g.fillText(text.data[i], r.left - box.left, r.top - box.top + ascent);
+  }
+  const step = Math.max(2.4, size / 14), pts = [];
+  const data = g.getImageData(0, 0, c.width, c.height).data;
+  for (let y = 0; y < c.height; y += step) for (let x = 0; x < c.width; x += step) {
+    const px = Math.floor(x), py = Math.floor(y);
+    if (data[(py * c.width + px) * 4 + 3] > 140) pts.push([px + (Math.random() - .5) * step * .35, py + (Math.random() - .5) * step * .35]);
+  }
+  for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+  return pts.slice(0, 1600);
+}
+
+function makeStage() {
+  const cv = document.createElement("canvas");
+  cv.className = "sprinkle-stage";
+  document.body.appendChild(cv);
+  const g = cv.getContext("2d");
+  const fit = () => { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; g.setTransform(d, 0, 0, d, 0, 0); };
+  fit(); addEventListener("resize", fit);
+  const bits = [];
+  let running = false;
+  function frame(now) {
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    const rects = new Map();
+    let alive = 0;
+    for (const b of bits) {
+      if (!b.el.isConnected) continue; // the page re-rendered; drop sprinkles aimed at old elements
+      if (!rects.has(b.el)) rects.set(b.el, b.el.getBoundingClientRect());
+      const r = rects.get(b.el), t = Math.min(1, Math.max(0, (now - b.t0) / b.dur));
+      const fade = b.fadeAt ? Math.min(1, (now - b.fadeAt) / 650) : 0;
+      if (fade >= 1) continue;
+      alive++;
+      if (now < b.t0) continue;
+      const e = 1 - Math.pow(1 - t, 3);
+      const tx = r.left + b.tx, ty = r.top + b.ty;
+      const x = b.x0 + (tx - b.x0) * e + Math.sin(t * Math.PI) * b.sway;
+      const y = b.y0 + (ty - b.y0) * e;
+      g.save();
+      g.globalAlpha = 1 - fade;
+      g.translate(x, y);
+      g.rotate(b.a0 + (b.a1 - b.a0) * e);
+      g.fillStyle = b.color;
+      g.beginPath(); g.roundRect(-b.len / 2, -1.15, b.len, 2.3, 1.15); g.fill();
+      g.restore();
+    }
+    if (alive) requestAnimationFrame(frame); else { running = false; bits.length = 0; }
+  }
+  return {
+    pour(el) {
+      const now = performance.now(), mine = [];
+      const r = el.getBoundingClientRect();
+      for (const [px, py] of letterPoints(el)) {
+        const b = { el, tx: px, ty: py, t0: now + Math.random() * 900, dur: 900 + Math.random() * 700,
+          x0: r.left + px + (Math.random() - .5) * 260, y0: -20 - Math.random() * 260, sway: (Math.random() - .5) * 60,
+          a0: Math.random() * Math.PI * 2, a1: Math.random() * Math.PI * 2, len: 4.2 + Math.random() * 2.4,
+          color: REVEAL_COLORS[Math.floor(Math.random() * REVEAL_COLORS.length)] };
+        bits.push(b); mine.push(b);
+      }
+      if (!running) { running = true; requestAnimationFrame(frame); }
+      return { landed: Math.max(0, ...mine.map(b => b.t0 + b.dur)) - now, melt: () => mine.forEach(b => b.fadeAt = performance.now()) };
+    },
+  };
+}
+
+async function sprinkleReveal(cards) {
+  if (document.fonts?.ready) await document.fonts.ready;
+  const stage = makeStage();
+  await sleep(700);
+  for (const card of cards) {
+    if (!card.isConnected) return;
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    await sleep(650);
+    const pours = [...card.querySelectorAll(".name")].map(el => stage.pour(el));
+    // Let everyone read the name in sprinkles for a beat, then ink it in.
+    await sleep(Math.max(0, ...pours.map(p => p.landed)) + 1100);
+    card.classList.remove("hidden");
+    await sleep(350);
+    pours.forEach(p => p.melt());
+    await sleep(1000);
+  }
 }
 
 // A gentle fall of sprinkles.
