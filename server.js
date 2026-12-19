@@ -9,8 +9,20 @@ const crypto = require("crypto");
 
 const PORT = process.env.PORT || 3001;
 // On a host, point DATA_DIR at a persistent disk so votes survive deploys.
-const DATA_DIR = process.env.DATA_DIR || __dirname;
-fs.mkdirSync(DATA_DIR, { recursive: true });
+// If that folder can't be used (for example DATA_DIR is set but no disk is attached), fall back to the
+// app's own folder rather than crashing. Votes saved there are lost when the instance restarts.
+function usableDir(dir) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch { return false; }
+}
+let DATA_DIR = process.env.DATA_DIR || __dirname;
+if (!usableDir(DATA_DIR)) {
+  console.warn(`Can't write to DATA_DIR "${DATA_DIR}" (is a disk mounted there?). Saving votes in ${__dirname} instead; they will NOT survive a restart or redeploy.`);
+  DATA_DIR = __dirname;
+}
 const DATA_FILE = path.join(DATA_DIR, "votes.json");
 // The organizer's password for /host. Set HOST_KEY on the host; "cookies" is only for trying it locally.
 const HOST_KEY = process.env.HOST_KEY || "cookies";
