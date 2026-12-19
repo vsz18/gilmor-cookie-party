@@ -70,7 +70,7 @@ select{font:inherit;font-size:16px;border:1.4px solid var(--ink);border-radius:8
   <nav id="nav" hidden>
     <a class="btn small quiet" href="/poster" target="_blank">QR poster</a>
     <a class="btn small quiet" href="/" target="_blank">Voting page</a>
-    <button class="small quiet" id="logout">Log out</button>
+    <button class="small quiet" id="reset-all">Reset</button>
   </nav>
 </header>
 <main id="app"><p class="center muted">Loading…</p></main>
@@ -234,7 +234,13 @@ function paintCookies() {
   });
 }
 
-document.getElementById("logout").onclick = async () => { await api("/api/host/logout", {}).catch(() => {}); showLogin(); };
+document.getElementById("reset-all").onclick = async () => {
+  const typed = prompt("This deletes every cookie and every vote, and closes voting. It can't be undone.\n\nType RESET to confirm.");
+  if (typed === null) return;
+  if (typed.trim().toUpperCase() !== "RESET") return alert("Nothing was reset. Type RESET exactly to confirm.");
+  try { await api("/api/host/reset-all", {}); editingId = null; refresh(); }
+  catch (e) { if (e.message !== "login") alert(e.message); }
+};
 refresh();
 setInterval(() => { if (built) refresh(); }, 5000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && built) refresh(); });

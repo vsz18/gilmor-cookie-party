@@ -207,6 +207,12 @@ const server = http.createServer(async (req, res) => {
         save();
         return send(res, 200, { ok: true });
       }
+      if (req.method === "POST" && p === "/api/host/reset-all") {
+        // Start over: no cookies, no votes, voting closed. Host logins are kept.
+        data.cookies = []; data.nextNum = 1; data.ballots = {}; data.open = false; data.revealed = false;
+        save();
+        return send(res, 200, { ok: true });
+      }
       if (req.method === "POST" && p === "/api/host/reset-votes") {
         data.ballots = {}; data.revealed = false;
         save();
