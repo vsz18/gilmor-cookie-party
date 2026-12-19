@@ -128,7 +128,7 @@ function render() {
   if (key === shownKey) return;
   shownKey = key;
   if (state.revealed) renderWinners();
-  else if (!state.open) renderWaiting();
+  else if (!state.open || !state.cookies.length) renderWaiting();
   else if (ballotComplete() && !editing) renderThanks();
   else renderForm();
 }
@@ -140,7 +140,7 @@ function renderWaiting() {
       ${icon(voted ? "rosette" : "cookie", "art")}
       <div class="label">${voted ? "Voting is closed" : "Hang tight"}</div>
       <h2>${voted ? "Thank you!" : "Voting opens soon"}</h2>
-      <p class="muted">${voted ? "Thank you for voting. The winners will be announced any minute." : "Have a cookie or two. This page will update the moment voting begins."}</p>
+      <p class="muted">${voted ? "Thank you for voting. The winners will be announced any minute." : "Have a cookie or two or three. This page will update the moment voting begins."}</p>
     </div>`;
 }
 

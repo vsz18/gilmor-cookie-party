@@ -66,6 +66,7 @@ function save() {
   fs.renameSync(tmp, DATA_FILE);
 }
 dropVotesNotOnMenu();
+if (!data.cookies.length) data.open = false; // nothing to vote on yet
 save();
 
 // ---------- results ----------
@@ -192,6 +193,7 @@ const server = http.createServer(async (req, res) => {
         data.cookies = data.cookies.filter(c => c.id !== id);
         // Guests who voted for it keep their other picks and are asked to choose again for that category.
         dropVotesNotOnMenu();
+        if (!data.cookies.length) data.open = false;
         save();
         return send(res, 200, { ok: true });
       }
