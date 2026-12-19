@@ -370,6 +370,9 @@ function rain(n) {
 
 load();
 setInterval(load, 8000);
+// Phones pause pages in the background; catch up the moment someone comes back to it.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+addEventListener("online", load);
 </script>
 </body>
 </html>

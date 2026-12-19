@@ -237,6 +237,7 @@ function paintCookies() {
 document.getElementById("logout").onclick = async () => { await api("/api/host/logout", {}).catch(() => {}); showLogin(); };
 refresh();
 setInterval(() => { if (built) refresh(); }, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && built) refresh(); });
 </script>
 </body>
 </html>
