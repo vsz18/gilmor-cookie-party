@@ -3,7 +3,6 @@ services:
     name: gilmor-cookie-party
     runtime: node
     plan: starter
-    rootDir: cookie-party
     buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /api/state
